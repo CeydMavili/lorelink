@@ -66,6 +66,23 @@
         <p class="mb-0"><a href="{% url 'login' %}?next={{ request.path }}">Log in</a> or <a href="{% url 'register' %}">sign up</a> to add to your list and rate.</p>
       {% endif %}
     </div>
+
+    <div class="panel mt-4">
+      <h5 class="mb-3">Community</h5>
+      {% for item in community_entries %}
+        <div class="d-flex align-items-center justify-content-between py-2 {% if not forloop.last %}border-bottom{% endif %}">
+          <a href="{% url 'public_profile' item.user.username %}" class="fw-semibold text-decoration-none">
+            {{ item.user.username }}
+          </a>
+          <div>
+            <span class="chip mb-0">{{ item.get_status_display }}</span>
+            {% if item.score %}<span class="rating ms-1">★ {{ item.score }}/10</span>{% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="text-muted small mb-0">No one has added this to their list yet.</p>
+      {% endfor %}
+    </div>
   </div>
 </div>
 {% endblock %}

@@ -1,58 +1,87 @@
-def _render_profile(request, target_user):
-    """Shared helper to render either own profile or another user's public profile."""
-    status = request.GET.get("status", "")
-    media_type = request.GET.get("type", "")
-    all_entries = UserMediaList.objects.filter(user=target_user)
+{% extends "base.html" %}
+{% block title %}{% if is_own_profile %}My Profile{% else %}{{ profile_user.username }}{% endif %} - LoreLink{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div>
+    <h2 class="fw-bold mb-0">{{ profile_user.username }}</h2>
+    {% if is_own_profile %}
+      <p class="text-muted mb-0">{{ profile_user.email }}</p>
+    {% else %}
+      <p class="text-muted small mb-0">Member since {{ profile_user.date_joined|date:"M Y" }}</p>
+    {% endif %}
+  </div>
+  {% if is_own_profile %}
+    <button type="button" class="btn btn-sm btn-outline-danger"
+            data-url="{% url 'public_profile' profile_user.username %}"
+            onclick="navigator.clipboard.writeText(window.location.origin + this.dataset.url); this.textContent='Copied!';">
+      Copy profile link
+    </button>
+  {% endif %}
 
-    finished_by_type = dict(
-        all_entries.filter(status=UserMediaList.FINISHED)
-        .values_list("media__media_type")
-        .annotate(n=Count("id"))
-    )
-    stats = [
-        {"label": label, "count": finished_by_type.get(key, 0)}
-        for key, label in Media.MEDIA_TYPES
-    ]
-    finished_total = sum(item["count"] for item in stats)
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <div class="col">
+    <div class="panel text-center h-100">
+      <div class="display-6 fw-bold text-red">{{ finished_total }}</div>
+      <div class="text-muted small">Total watched</div>
+    </div>
+  </div>
+  {% for item in stats %}
+    <div class="col">
+      <div class="panel text-center h-100">
+        <div class="display-6 fw-bold">{{ item.count }}</div>
+        <div class="text-muted small">{{ item.label }}</div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
 
-    entries = all_entries.select_related("media")
-    if status in dict(UserMediaList.STATUS_CHOICES):
-        entries = entries.filter(status=status)
-    else:
-        status = ""
+<!-- Status pills -->
+<ul class="nav nav-pills mb-2">
+  <li class="nav-item">
+    <a class="nav-link {% if not current_status %}active{% endif %}"
+       href="?{% if current_type %}type={{ current_type }}{% endif %}">All</a>
+  </li>
+  {% for key, label in statuses %}
+    <li class="nav-item">
+      <a class="nav-link {% if current_status == key %}active{% endif %}"
+         href="?status={{ key }}{% if current_type %}&type={{ current_type }}{% endif %}">{{ label }}</a>
+    </li>
+  {% endfor %}
+</ul>
 
-    if media_type in dict(Media.MEDIA_TYPES):
-        entries = entries.filter(media__media_type=media_type)
-    else:
-        media_type = ""
+<!-- Media type pills -->
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item">
+    <a class="nav-link py-1 small {% if not current_type %}active{% endif %}"
+       href="?{% if current_status %}status={{ current_status }}{% endif %}">All types</a>
+  </li>
+  {% for key, label in media_types %}
+    <li class="nav-item">
+      <a class="nav-link py-1 small {% if current_type == key %}active{% endif %}"
+         href="?{% if current_status %}status={{ current_status }}&{% endif %}type={{ key }}">{{ label }}</a>
+    </li>
+  {% endfor %}
+</ul>
 
-    context = {
-        "profile_user": target_user,
-        "is_own_profile": request.user.is_authenticated and request.user == target_user,
-        "entries": entries.order_by("-updated_at"),
-        "statuses": UserMediaList.STATUS_CHOICES,
-        "media_types": Media.MEDIA_TYPES,
-        "current_status": status,
-        "current_type": media_type,
-        "stats": stats,
-        "finished_total": finished_total,
-    }
-    return render(request, "profile.html", context)
-
-
-@login_required
-def profile(request):
-    return _render_profile(request, request.user)
-
-
-def public_profile(request, username):
-    target_user = get_object_or_404(User, username__iexact=username)
-    return _render_profile(request, target_user)
-
-
-def members(request):
-    q = request.GET.get("q", "").strip()
-    users = User.objects.filter(is_active=True).order_by("username")
-    if q:
-        users = users.filter(username__icontains=q)
-    return render(request, "members.html", {"members": users, "q": q})
+{% for entry in entries %}
+  <a href="{% url 'media_detail' entry.media.pk %}" class="entry">
+    {% if entry.media.poster_url %}
+      <img src="{{ entry.media.poster_url }}" class="thumb" alt="" loading="lazy">
+    {% else %}
+      <div class="thumb"></div>
+    {% endif %}
+    <div class="flex-grow-1">
+      <div class="fw-semibold">{{ entry.media.title }}</div>
+      <div class="media-meta mb-1">{{ entry.media.get_media_type_display }}{% if entry.media.release_year %} · {{ entry.media.release_year }}{% endif %}</div>
+      <span class="chip mb-0">{{ entry.get_status_display }}</span>
+      {% if entry.score %}<span class="rating">★ {{ entry.score }}/10</span>{% endif %}
+    </div>
+  </a>
+{% empty %}
+  {% if is_own_profile %}
+    <div class="empty">No items in this list. Add content from the <a href="{% url 'media_list' %}">Explore</a> page.</div>
+  {% else %}
+    <div class="empty">{{ profile_user.username }} hasn't added any items to this list yet.</div>
+  {% endif %}
+{% endfor %}
+{% endblock %}

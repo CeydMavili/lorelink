@@ -94,12 +94,14 @@ def media_detail(request, pk):
     entry = None
     if request.user.is_authenticated:
         entry = UserMediaList.objects.filter(user=request.user, media=media).first()
+    community_entries = media.list_entries.select_related("user").order_by("-updated_at")[:15]
     context = {
         "media": media,
         "avg_score": stats["avg"],
         "votes": stats["votes"],
         "finished_count": finished_count,
         "entry": entry,
+        "community_entries": community_entries,
         "statuses": UserMediaList.STATUS_CHOICES,
         "scores": range(1, 11),
     }
@@ -157,11 +159,11 @@ def register(request):
     return render(request, "registration/register.html", {"form": form})
 
 
-@login_required
-def profile(request):
+def _render_profile(request, target_user):
+    """Shared helper to render either own profile or another user's public profile."""
     status = request.GET.get("status", "")
     media_type = request.GET.get("type", "")
-    all_entries = UserMediaList.objects.filter(user=request.user)
+    all_entries = UserMediaList.objects.filter(user=target_user)
 
     finished_by_type = dict(
         all_entries.filter(status=UserMediaList.FINISHED)
@@ -186,6 +188,8 @@ def profile(request):
         media_type = ""
 
     context = {
+        "profile_user": target_user,
+        "is_own_profile": request.user.is_authenticated and request.user == target_user,
         "entries": entries.order_by("-updated_at"),
         "statuses": UserMediaList.STATUS_CHOICES,
         "media_types": Media.MEDIA_TYPES,
@@ -195,3 +199,21 @@ def profile(request):
         "finished_total": finished_total,
     }
     return render(request, "profile.html", context)
+
+
+@login_required
+def profile(request):
+    return _render_profile(request, request.user)
+
+
+def public_profile(request, username):
+    target_user = get_object_or_404(User, username__iexact=username)
+    return _render_profile(request, target_user)
+
+
+def members(request):
+    q = request.GET.get("q", "").strip()
+    users = User.objects.filter(is_active=True).order_by("username")
+    if q:
+        users = users.filter(username__icontains=q)
+    return render(request, "members.html", {"members": users, "q": q})

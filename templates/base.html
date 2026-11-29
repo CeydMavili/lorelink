@@ -98,6 +98,8 @@
 
   
     .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
+    a.panel { color: inherit; transition: border-color .15s; }
+    a.panel:hover { color: inherit; border-color: var(--red); }
     .empty { color: var(--muted); padding: 1.5rem; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; }
 
    
@@ -143,6 +145,7 @@
     <div class="collapse navbar-collapse" id="nav">
       <ul class="navbar-nav me-auto">
         <li class="nav-item"><a class="nav-link" href="{% url 'media_list' %}">Explore</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'members' %}">Members</a></li>
       </ul>
       <form class="d-flex my-2 my-lg-0 me-lg-3" action="{% url 'media_list' %}" method="get">
         <input class="form-control me-2" type="search" name="q" placeholder="Search movies, TV series, anime...">
