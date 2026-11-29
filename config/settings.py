@@ -136,3 +136,33 @@ MAILERS = {
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'home'
+
+# ===== Production settings =====
+import dj_database_url
+
+SECRET_KEY = os.environ.get('SECRET_KEY', SECRET_KEY)
+# Off by default for security; set DEBUG=True in your local .env file
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+
+ALLOWED_HOSTS = [
+    'localhost', '127.0.0.1',
+    '.onrender.com', 'lorelink.site', 'www.lorelink.site',
+]
+CSRF_TRUSTED_ORIGINS = [
+    'https://lorelink.site', 'https://www.lorelink.site', 'https://*.onrender.com',
+]
+
+# Render provides the database URL via DATABASE_URL; otherwise local PostgreSQL is used
+if os.environ.get('DATABASE_URL'):
+    DATABASES = {'default': dj_database_url.config(conn_max_age=600)}
+
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
