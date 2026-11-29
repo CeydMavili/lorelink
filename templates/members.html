@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Members - LoreLink{% endblock %}
+{% block content %}
+<h2 class="fw-bold mb-3">Members</h2>
+
+<form method="get" class="mb-4">
+  <div class="input-group">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search username...">
+    <button class="btn btn-outline-light" type="submit">Search</button>
+  </div>
+</form>
+
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-3">
+  {% for member in members %}
+    <div class="col">
+      <a href="{% url 'public_profile' member.username %}" class="panel d-block text-decoration-none h-100">
+        <div class="fw-bold">{{ member.username }}</div>
+        <div class="text-muted small">Joined {{ member.date_joined|date:"M Y" }}</div>
+      </a>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="empty">No members found.</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

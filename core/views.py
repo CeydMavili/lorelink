@@ -213,7 +213,12 @@ def public_profile(request, username):
 
 def members(request):
     q = request.GET.get("q", "").strip()
-    users = User.objects.filter(is_active=True).order_by("username")
+    users = (
+        User.objects.filter(is_active=True)
+        .exclude(username="")
+        .exclude(username__contains="/")
+        .order_by("username")
+    )
     if q:
         users = users.filter(username__icontains=q)
     return render(request, "members.html", {"members": users, "q": q})
