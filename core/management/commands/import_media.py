@@ -6,13 +6,12 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from dotenv import load_dotenv
 
-from core.models import Genre, Media
+from core.models import Genre, Media, UserMediaList
 
 TMDB_BASE = "https://api.themoviedb.org/3"
 TMDB_IMG = "https://image.tmdb.org/t/p/w500"
 ANIMATION_GENRE_ID = 16
 
-# Kaynaktaki tür adlarını kendi tür listemizle eşleştirir
 GENRE_RENAMES = {
     "Science Fiction": "Sci-Fi",
 }
@@ -40,7 +39,6 @@ def fetch(url, params=None, retries=4):
 def normalize_genres(names):
     result = []
     for raw in names:
-        # TMDB dizilerde "Action & Adventure" gibi birleşik türler verir
         for part in raw.split(" & "):
             name = GENRE_RENAMES.get(part.strip(), part.strip())
             if name and name not in result:
@@ -58,6 +56,24 @@ def is_anime(item):
         ANIMATION_GENRE_ID in item.get("genre_ids", [])
         and item.get("original_language") == "ja"
     )
+
+
+def merge_and_delete(keep, duplicate):
+    """Kullanıcı listelerini koruyarak kopya içeriği asıl içeriğe aktarır."""
+    if keep.pk == duplicate.pk:
+        return
+    for entry in UserMediaList.objects.filter(media=duplicate):
+        existing = UserMediaList.objects.filter(user=entry.user, media=keep).first()
+        if not existing:
+            entry.media = keep
+            entry.save(update_fields=["media"])
+        else:
+            if existing.score is None and entry.score is not None:
+                existing.score = entry.score
+                existing.status = entry.status
+                existing.save(update_fields=["score", "status"])
+            entry.delete()
+    duplicate.delete()
 
 
 class Command(BaseCommand):
@@ -112,6 +128,7 @@ class Command(BaseCommand):
         )
         names = [genre_map[g] for g in item.get("genre_ids", []) if g in genre_map]
         set_genres(media, names)
+        return media
 
     def import_tmdb(self, key, kind, pages):
         media_type = Media.MOVIE if kind == "movie" else Media.TV
@@ -123,8 +140,16 @@ class Command(BaseCommand):
                          {"api_key": key, "language": "en-US", "page": page})
             for item in data["results"]:
                 if kind == "tv" and is_anime(item):
-                    # Animeler kendi kategorisinde tutulur, dizilerde çift görünmesin
-                    Media.objects.filter(media_type=Media.TV, external_id=item["id"]).delete()
+                    anime_obj = Media.objects.filter(
+                        media_type=Media.ANIME, external_id=item["id"]
+                    ).first()
+                    for tv_dup in Media.objects.filter(
+                        media_type=Media.TV, external_id=item["id"]
+                    ):
+                        if anime_obj:
+                            merge_and_delete(anime_obj, tv_dup)
+                        else:
+                            tv_dup.delete()
                     continue
                 self.save_item(item, media_type, genre_map)
                 count += 1
@@ -144,6 +169,10 @@ class Command(BaseCommand):
                 "page": page,
             })
             for item in data["results"]:
-                self.save_item(item, Media.ANIME, genre_map)
+                anime_obj = self.save_item(item, Media.ANIME, genre_map)
+                for tv_dup in Media.objects.filter(
+                    media_type=Media.TV, external_id=item["id"]
+                ):
+                    merge_and_delete(anime_obj, tv_dup)
                 count += 1
         self.stdout.write(f"anime: {count} içerik işlendi.")
