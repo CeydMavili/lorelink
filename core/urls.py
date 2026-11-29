@@ -10,4 +10,6 @@ urlpatterns = [
     path("media/<int:pk>/remove/", views.remove_from_list, name="remove_from_list"),
     path("register/", views.register, name="register"),
     path("profile/", views.profile, name="profile"),
+    path("u/<str:username>/", views.public_profile, name="public_profile"),
+    path("members/", views.members, name="members"),
 ]
