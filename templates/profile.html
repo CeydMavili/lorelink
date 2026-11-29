@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}My Profile - LoreLink{% endblock %}
+{% block content %}
+<h2 class="fw-bold mb-0">{{ user.username }}</h2>
+<p class="text-muted">{{ user.email }}</p>
+
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <div class="col">
+    <div class="panel text-center h-100">
+      <div class="display-6 fw-bold text-red">{{ finished_total }}</div>
+      <div class="text-muted small">Total watched</div>
+    </div>
+  </div>
+  {% for item in stats %}
+    <div class="col">
+      <div class="panel text-center h-100">
+        <div class="display-6 fw-bold">{{ item.count }}</div>
+        <div class="text-muted small">{{ item.label }}</div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Status pills -->
+<ul class="nav nav-pills mb-2">
+  <li class="nav-item">
+    <a class="nav-link {% if not current_status %}active{% endif %}"
+       href="?{% if current_type %}type={{ current_type }}{% endif %}">All</a>
+  </li>
+  {% for key, label in statuses %}
+    <li class="nav-item">
+      <a class="nav-link {% if current_status == key %}active{% endif %}"
+         href="?status={{ key }}{% if current_type %}&type={{ current_type }}{% endif %}">{{ label }}</a>
+    </li>
+  {% endfor %}
+</ul>
+
+<!-- Media type pills -->
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item">
+    <a class="nav-link py-1 small {% if not current_type %}active{% endif %}"
+       href="?{% if current_status %}status={{ current_status }}{% endif %}">All types</a>
+  </li>
+  {% for key, label in media_types %}
+    <li class="nav-item">
+      <a class="nav-link py-1 small {% if current_type == key %}active{% endif %}"
+         href="?{% if current_status %}status={{ current_status }}&{% endif %}type={{ key }}">{{ label }}</a>
+    </li>
+  {% endfor %}
+</ul>
+
+{% for entry in entries %}
+  <a href="{% url 'media_detail' entry.media.pk %}" class="entry">
+    {% if entry.media.poster_url %}
+      <img src="{{ entry.media.poster_url }}" class="thumb" alt="" loading="lazy">
+    {% else %}
+      <div class="thumb"></div>
+    {% endif %}
+    <div class="flex-grow-1">
+      <div class="fw-semibold">{{ entry.media.title }}</div>
+      <div class="media-meta mb-1">{{ entry.media.get_media_type_display }}{% if entry.media.release_year %} · {{ entry.media.release_year }}{% endif %}</div>
+      <span class="chip mb-0">{{ entry.get_status_display }}</span>
+      {% if entry.score %}<span class="rating">★ {{ entry.score }}/10</span>{% endif %}
+    </div>
+  </a>
+{% empty %}
+  <div class="empty">No items in this list. Add content from the <a href="{% url 'media_list' %}">Explore</a> page.</div>
+{% endfor %}
+{% endblock %}

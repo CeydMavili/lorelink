@@ -1,0 +1,196 @@
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Avg, Count, F
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from .forms import RegisterForm
+from .models import Genre, Media, UserMediaList
+
+SORT_OPTIONS = [
+    ("rating", "Highest rated"),
+    ("rating_asc", "Lowest rated"),
+    ("year", "Newest"),
+    ("title", "A-Z"),
+]
+
+
+def get_ordering(sort):
+    """Return order_by arguments based on the selected sort option."""
+    if sort == "rating_asc":
+        return [F("avg_score").asc(nulls_last=True), "title"]
+    if sort == "year":
+        return [F("release_year").desc(nulls_last=True), "title"]
+    if sort == "title":
+        return ["title"]
+    return [F("avg_score").desc(nulls_last=True), "title"]
+
+
+def home(request):
+    """Home page: top-rated items for each media category."""
+    sections = []
+    for key, label in Media.MEDIA_TYPES:
+        top = (
+            Media.objects.filter(media_type=key)
+            .annotate(avg_score=Avg("list_entries__score"))
+            .order_by(*get_ordering("rating"))[:8]
+        )
+        sections.append({"key": key, "label": label, "items": top})
+    return render(request, "home.html", {"sections": sections})
+
+
+def media_list(request):
+    """Explore page: search, filters, sorting, and pagination."""
+    qs = Media.objects.annotate(avg_score=Avg("list_entries__score"))
+
+    q = request.GET.get("q", "").strip()
+    media_type = request.GET.get("type", "")
+    genre = request.GET.get("genre", "")
+    year = request.GET.get("year", "")
+    sort = request.GET.get("sort", "rating")
+    if sort not in dict(SORT_OPTIONS):
+        sort = "rating"
+
+    if q:
+        qs = qs.filter(title__icontains=q)
+    if media_type in dict(Media.MEDIA_TYPES):
+        qs = qs.filter(media_type=media_type)
+    else:
+        media_type = ""
+    if genre.isdigit():
+        qs = qs.filter(genres__id=int(genre))
+    if year.isdigit():
+        qs = qs.filter(release_year=int(year))
+
+    paginator = Paginator(qs.order_by(*get_ordering(sort)), 12)
+    page = paginator.get_page(request.GET.get("page"))
+
+    params = request.GET.copy()
+    params.pop("page", None)
+    querystring = params.urlencode()
+    params.pop("type", None)
+    qs_no_type = params.urlencode()
+
+    context = {
+        "page": page,
+        "total": paginator.count,
+        "genres": Genre.objects.all(),
+        "media_types": Media.MEDIA_TYPES,
+        "sort_options": SORT_OPTIONS,
+        "filters": {"q": q, "type": media_type, "genre": genre, "year": year, "sort": sort},
+        "querystring": querystring,
+        "qs_no_type": qs_no_type,
+    }
+    return render(request, "media_list.html", context)
+
+
+def media_detail(request, pk):
+    media = get_object_or_404(Media.objects.prefetch_related("genres"), pk=pk)
+    stats = media.list_entries.aggregate(avg=Avg("score"), votes=Count("score"))
+    finished_count = media.list_entries.filter(status=UserMediaList.FINISHED).count()
+    entry = None
+    if request.user.is_authenticated:
+        entry = UserMediaList.objects.filter(user=request.user, media=media).first()
+    context = {
+        "media": media,
+        "avg_score": stats["avg"],
+        "votes": stats["votes"],
+        "finished_count": finished_count,
+        "entry": entry,
+        "statuses": UserMediaList.STATUS_CHOICES,
+        "scores": range(1, 11),
+    }
+    return render(request, "media_detail.html", context)
+
+
+@login_required
+@require_POST
+def update_list(request, pk):
+    media = get_object_or_404(Media, pk=pk)
+    status = request.POST.get("status")
+    score = request.POST.get("score", "")
+
+    if status not in dict(UserMediaList.STATUS_CHOICES):
+        messages.error(request, "Invalid status selected.")
+        return redirect("media_detail", pk=pk)
+
+    score_value = None
+    if status == UserMediaList.FINISHED and score.isdigit() and 1 <= int(score) <= 10:
+        score_value = int(score)
+
+    existing = UserMediaList.objects.filter(user=request.user, media=media).first()
+    if status != UserMediaList.FINISHED and ((existing and existing.score) or score):
+        messages.info(
+            request,
+            "You can only rate Finished items; your score was removed.",
+        )
+
+    UserMediaList.objects.update_or_create(
+        user=request.user,
+        media=media,
+        defaults={"status": status, "score": score_value},
+    )
+    messages.success(request, "Your list has been updated.")
+    return redirect("media_detail", pk=pk)
+
+
+@login_required
+@require_POST
+def remove_from_list(request, pk):
+    UserMediaList.objects.filter(user=request.user, media_id=pk).delete()
+    messages.success(request, "Item removed from your list.")
+    return redirect("media_detail", pk=pk)
+
+
+def register(request):
+    if request.method == "POST":
+        form = RegisterForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect("home")
+    else:
+        form = RegisterForm()
+    return render(request, "registration/register.html", {"form": form})
+
+
+@login_required
+def profile(request):
+    status = request.GET.get("status", "")
+    media_type = request.GET.get("type", "")
+    all_entries = UserMediaList.objects.filter(user=request.user)
+
+    finished_by_type = dict(
+        all_entries.filter(status=UserMediaList.FINISHED)
+        .values_list("media__media_type")
+        .annotate(n=Count("id"))
+    )
+    stats = [
+        {"label": label, "count": finished_by_type.get(key, 0)}
+        for key, label in Media.MEDIA_TYPES
+    ]
+    finished_total = sum(item["count"] for item in stats)
+
+    entries = all_entries.select_related("media")
+    if status in dict(UserMediaList.STATUS_CHOICES):
+        entries = entries.filter(status=status)
+    else:
+        status = ""
+
+    if media_type in dict(Media.MEDIA_TYPES):
+        entries = entries.filter(media__media_type=media_type)
+    else:
+        media_type = ""
+
+    context = {
+        "entries": entries.order_by("-updated_at"),
+        "statuses": UserMediaList.STATUS_CHOICES,
+        "media_types": Media.MEDIA_TYPES,
+        "current_status": status,
+        "current_type": media_type,
+        "stats": stats,
+        "finished_total": finished_total,
+    }
+    return render(request, "profile.html", context)

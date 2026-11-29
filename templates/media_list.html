@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Explore - LoreLink{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end">
+  <h2 class="section-title mt-0">Explore</h2>
+  <span class="text-muted small mb-3">{{ total }} results</span>
+</div>
+
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if not filters.type %}active{% endif %}" href="?{{ qs_no_type }}">All</a>
+  </li>
+  {% for key, label in media_types %}
+    <li class="nav-item">
+      <a class="nav-link {% if filters.type == key %}active{% endif %}" href="?{{ qs_no_type }}&type={{ key }}">{{ label }}</a>
+    </li>
+  {% endfor %}
+</ul>
+
+<form method="get" class="panel row g-2 mb-4 mx-0">
+  <input type="hidden" name="type" value="{{ filters.type }}">
+  <div class="col-12 col-md-3">
+    <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Search title">
+  </div>
+  <div class="col-6 col-md-3">
+    <select name="genre" class="form-select">
+      <option value="">All genres</option>
+      {% for g in genres %}
+        <option value="{{ g.id }}" {% if filters.genre == g.id|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <input type="number" name="year" value="{{ filters.year }}" class="form-control" placeholder="Year">
+  </div>
+  <div class="col-6 col-md-2">
+    <select name="sort" class="form-select">
+      {% for key, label in sort_options %}
+        <option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <button class="btn btn-danger w-100" type="submit">Apply</button>
+  </div>
+</form>
+
+<div class="row row-cols-2 row-cols-md-4 g-3">
+  {% for media in page %}
+    <div class="col">{% include "partials/media_card.html" %}</div>
+  {% empty %}
+    <div class="col-12"><div class="empty">No results found.</div></div>
+  {% endfor %}
+</div>
+
+{% if page.has_other_pages %}
+<nav class="mt-4">
+  <ul class="pagination justify-content-center">
+    {% if page.has_previous %}
+      <li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ page.previous_page_number }}">Previous</a></li>
+    {% endif %}
+    <li class="page-item disabled"><span class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</span></li>
+    {% if page.has_next %}
+      <li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ page.next_page_number }}">Next</a></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

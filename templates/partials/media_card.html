@@ -1,0 +1,14 @@
+<a href="{% url 'media_detail' media.pk %}" class="media-card">
+  {% if media.poster_url %}
+    <img src="{{ media.poster_url }}" class="poster" alt="{{ media.title }}" loading="lazy">
+  {% else %}
+    <div class="poster-empty">No poster</div>
+  {% endif %}
+  <div class="media-body">
+    <div class="media-title">{{ media.title }}</div>
+    <div class="media-meta">{{ media.get_media_type_display }}{% if media.release_year %} · {{ media.release_year }}{% endif %}</div>
+    {% if media.avg_score %}
+      <div class="mt-2"><span class="rating">★ {{ media.avg_score|floatformat:1 }}</span></div>
+    {% endif %}
+  </div>
+</a>

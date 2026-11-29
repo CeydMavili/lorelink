@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero mb-2">
+  <h1>Lore<span class="text-red">Link</span></h1>
+  <p class="mb-3">Track, rate, and discover movies, TV series, and anime all in one place.</p>
+  <div class="d-flex flex-wrap gap-2">
+    {% for section in sections %}
+      <a href="{% url 'media_list' %}?type={{ section.key }}&sort=rating" class="btn btn-danger">{{ section.label }}</a>
+    {% endfor %}
+    <a href="{% url 'media_list' %}?sort=rating" class="btn btn-outline-light">All</a>
+  </div>
+</section>
+
+{% for section in sections %}
+  <div class="d-flex justify-content-between align-items-end">
+    <h3 class="section-title">Most popular: {{ section.label }}</h3>
+    <a class="mb-3 small" href="{% url 'media_list' %}?type={{ section.key }}&sort=rating">See all &rarr;</a>
+  </div>
+  <div class="row row-cols-2 row-cols-md-4 g-3">
+    {% for media in section.items %}
+      <div class="col">{% include "partials/media_card.html" %}</div>
+    {% empty %}
+      <div class="col-12"><div class="empty">No content yet.</div></div>
+    {% endfor %}
+  </div>
+{% endfor %}
+{% endblock %}
