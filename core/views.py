@@ -24,6 +24,60 @@ PROFILE_SORT_OPTIONS = [
     ("year", "Newest release"),
 ]
 
+BADGE_TIERS = [
+    (
+        Media.MOVIE,
+        "movie",
+        [
+            (25, "Sofa Critic", "25+ Movies", "tier-1", 1),
+            (50, "Plot Twist Sniffer", "50+ Movies", "tier-2", 2),
+            (100, "No Sunlight Left", "100+ Movies", "tier-3", 3),
+        ],
+    ),
+    (
+        Media.TV,
+        "tv",
+        [
+            (25, '"One More Episode"', "25+ TV Series", "tier-1", 1),
+            (50, "Sleep Schedule Ruined", "50+ TV Series", "tier-2", 2),
+            (100, "Season Finale Survivor", "100+ TV Series", "tier-3", 3),
+        ],
+    ),
+    (
+        Media.ANIME,
+        "anime",
+        [
+            (25, "Kouhai", "25+ Anime", "tier-1", 1),
+            (50, "Senpai", "50+ Anime", "tier-2", 2),
+            (100, "Otaku", "100+ Anime", "tier-3", 3),
+        ],
+    ),
+]
+
+
+def get_user_badges(by_type):
+    """Compute temporary milestone badges and pick the highest one as profile lakap."""
+    badges = []
+    primary_badge = None
+    best_key = (-1, -1)
+
+    for media_key, theme, milestones in BADGE_TIERS:
+        count = by_type.get(media_key, 0)
+        for threshold, name, subtitle, tier, rank in milestones:
+            if count >= threshold:
+                badge = {
+                    "name": name,
+                    "subtitle": subtitle,
+                    "theme": theme,
+                    "tier": tier,
+                }
+                badges.append(badge)
+                if (rank, count) > best_key:
+                    best_key = (rank, count)
+                    primary_badge = badge
+
+    return badges, primary_badge
+
 
 def get_ordering(sort):
     """Return order_by arguments based on the selected sort option."""
@@ -186,6 +240,7 @@ def _render_profile(request, target_user):
         for key, label in Media.MEDIA_TYPES
     ]
     finished_total = sum(item["count"] for item in stats)
+    badges, primary_badge = get_user_badges(finished_by_type)
 
     entries = all_entries.select_related("media")
     if status in dict(UserMediaList.STATUS_CHOICES):
@@ -221,6 +276,8 @@ def _render_profile(request, target_user):
         "is_own_profile": request.user.is_authenticated and request.user == target_user,
         "sections": sections,
         "has_any_entries": bool(ordered_entries),
+        "badges": badges,
+        "primary_badge": primary_badge,
         "statuses": UserMediaList.STATUS_CHOICES,
         "media_types": Media.MEDIA_TYPES,
         "sort_options": PROFILE_SORT_OPTIONS,
