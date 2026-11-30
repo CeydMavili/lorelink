@@ -17,6 +17,7 @@
       Copy profile link
     </button>
   {% endif %}
+</div>
 
 <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
   <div class="col">
@@ -39,49 +40,72 @@
 <ul class="nav nav-pills mb-2">
   <li class="nav-item">
     <a class="nav-link {% if not current_status %}active{% endif %}"
-       href="?{% if current_type %}type={{ current_type }}{% endif %}">All</a>
+       href="?sort={{ current_sort }}{% if current_type %}&type={{ current_type }}{% endif %}">All</a>
   </li>
   {% for key, label in statuses %}
     <li class="nav-item">
       <a class="nav-link {% if current_status == key %}active{% endif %}"
-         href="?status={{ key }}{% if current_type %}&type={{ current_type }}{% endif %}">{{ label }}</a>
+         href="?status={{ key }}&sort={{ current_sort }}{% if current_type %}&type={{ current_type }}{% endif %}">{{ label }}</a>
     </li>
   {% endfor %}
 </ul>
 
-<!-- Media type pills -->
-<ul class="nav nav-pills mb-3">
-  <li class="nav-item">
-    <a class="nav-link py-1 small {% if not current_type %}active{% endif %}"
-       href="?{% if current_status %}status={{ current_status }}{% endif %}">All types</a>
-  </li>
-  {% for key, label in media_types %}
+<!-- Media type pills + Sort dropdown -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <ul class="nav nav-pills mb-0">
     <li class="nav-item">
-      <a class="nav-link py-1 small {% if current_type == key %}active{% endif %}"
-         href="?{% if current_status %}status={{ current_status }}&{% endif %}type={{ key }}">{{ label }}</a>
+      <a class="nav-link py-1 small {% if not current_type %}active{% endif %}"
+         href="?sort={{ current_sort }}{% if current_status %}&status={{ current_status }}{% endif %}">All types</a>
     </li>
-  {% endfor %}
-</ul>
+    {% for key, label in media_types %}
+      <li class="nav-item">
+        <a class="nav-link py-1 small {% if current_type == key %}active{% endif %}"
+           href="?sort={{ current_sort }}{% if current_status %}&status={{ current_status }}{% endif %}&type={{ key }}">{{ label }}</a>
+      </li>
+    {% endfor %}
+  </ul>
 
-{% for entry in entries %}
-  <a href="{% url 'media_detail' entry.media.pk %}" class="entry">
-    {% if entry.media.poster_url %}
-      <img src="{{ entry.media.poster_url }}" class="thumb" alt="" loading="lazy">
-    {% else %}
-      <div class="thumb"></div>
-    {% endif %}
-    <div class="flex-grow-1">
-      <div class="fw-semibold">{{ entry.media.title }}</div>
-      <div class="media-meta mb-1">{{ entry.media.get_media_type_display }}{% if entry.media.release_year %} · {{ entry.media.release_year }}{% endif %}</div>
-      <span class="chip mb-0">{{ entry.get_status_display }}</span>
-      {% if entry.score %}<span class="rating">★ {{ entry.score }}/10</span>{% endif %}
-    </div>
-  </a>
-{% empty %}
+  <form method="get" class="d-flex align-items-center gap-2">
+    {% if current_status %}<input type="hidden" name="status" value="{{ current_status }}">{% endif %}
+    {% if current_type %}<input type="hidden" name="type" value="{{ current_type }}">{% endif %}
+    <label for="profile-sort" class="text-muted small mb-0">Sort:</label>
+    <select id="profile-sort" name="sort" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+      {% for key, label in sort_options %}
+        <option value="{{ key }}" {% if current_sort == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+{% if has_any_entries %}
+  {% for section in sections %}
+    <h4 class="section-title">
+      {{ section.label }} <span class="text-muted fs-6 fw-normal">({{ section.items|length }})</span>
+    </h4>
+    {% for entry in section.items %}
+      <a href="{% url 'media_detail' entry.media.pk %}" class="entry">
+        <span class="text-muted fw-bold text-center flex-shrink-0" style="width: 1.75rem;">{{ forloop.counter }}</span>
+        {% if entry.media.poster_url %}
+          <img src="{{ entry.media.poster_url }}" class="thumb" alt="" loading="lazy">
+        {% else %}
+          <div class="thumb"></div>
+        {% endif %}
+        <div class="flex-grow-1 min-w-0">
+          <div class="fw-semibold text-truncate">{{ entry.media.title }}</div>
+          <div class="media-meta">{{ entry.media.get_media_type_display }}{% if entry.media.release_year %} · {{ entry.media.release_year }}{% endif %}</div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          {% if entry.score %}<span class="rating">★ {{ entry.score }}/10</span>{% endif %}
+          <span class="chip mb-0 d-none d-sm-inline-block">{{ entry.get_status_display }}</span>
+        </div>
+      </a>
+    {% endfor %}
+  {% endfor %}
+{% else %}
   {% if is_own_profile %}
     <div class="empty">No items in this list. Add content from the <a href="{% url 'media_list' %}">Explore</a> page.</div>
   {% else %}
     <div class="empty">{{ profile_user.username }} hasn't added any items to this list yet.</div>
   {% endif %}
-{% endfor %}
+{% endif %}
 {% endblock %}

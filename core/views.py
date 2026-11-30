@@ -17,6 +17,13 @@ SORT_OPTIONS = [
     ("title", "A-Z"),
 ]
 
+PROFILE_SORT_OPTIONS = [
+    ("score", "Highest rated"),
+    ("recent", "Recently updated"),
+    ("title", "A-Z"),
+    ("year", "Newest release"),
+]
+
 
 def get_ordering(sort):
     """Return order_by arguments based on the selected sort option."""
@@ -163,6 +170,10 @@ def _render_profile(request, target_user):
     """Shared helper to render either own profile or another user's public profile."""
     status = request.GET.get("status", "")
     media_type = request.GET.get("type", "")
+    sort = request.GET.get("sort", "score")
+    if sort not in dict(PROFILE_SORT_OPTIONS):
+        sort = "score"
+
     all_entries = UserMediaList.objects.filter(user=target_user)
 
     finished_by_type = dict(
@@ -187,14 +198,35 @@ def _render_profile(request, target_user):
     else:
         media_type = ""
 
+    if sort == "recent":
+        ordering = ["-updated_at"]
+    elif sort == "title":
+        ordering = ["media__title"]
+    elif sort == "year":
+        ordering = [F("media__release_year").desc(nulls_last=True), "media__title"]
+    else:
+        ordering = [F("score").desc(nulls_last=True), "-updated_at"]
+
+    ordered_entries = list(entries.order_by(*ordering))
+    sections = []
+    for key, label in UserMediaList.STATUS_CHOICES:
+        if status and status != key:
+            continue
+        items = [e for e in ordered_entries if e.status == key]
+        if items or status == key:
+            sections.append({"key": key, "label": label, "items": items})
+
     context = {
         "profile_user": target_user,
         "is_own_profile": request.user.is_authenticated and request.user == target_user,
-        "entries": entries.order_by("-updated_at"),
+        "sections": sections,
+        "has_any_entries": bool(ordered_entries),
         "statuses": UserMediaList.STATUS_CHOICES,
         "media_types": Media.MEDIA_TYPES,
+        "sort_options": PROFILE_SORT_OPTIONS,
         "current_status": status,
         "current_type": media_type,
+        "current_sort": sort,
         "stats": stats,
         "finished_total": finished_total,
     }
