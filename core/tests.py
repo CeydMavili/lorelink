@@ -174,16 +174,26 @@ class SafetyTests(BaseTestCase):
         self.assertContains(response, "temporarily unavailable", status_code=500)
         self.assertNotContains(response, "Traceback", status_code=500)
 
-    def test_database_failure_shows_friendly_page_and_saves_nothing(self):
-        client = Client(raise_request_exception=False)
-        client.force_login(self.alice)
+    def test_database_failure_is_caught_logged_and_saves_nothing(self):
+        self.client.force_login(self.alice)
         with patch.object(QuerySet, "update_or_create", side_effect=OperationalError("db down")):
-            with self.assertLogs("django.request", level="ERROR"):
-                response = client.post(
+            with self.assertLogs("core.views", level="ERROR") as logs:
+                response = self.client.post(
                     reverse("update_list", args=[self.media.pk]),
                     {"status": "finished", "score": "8"},
                 )
+        self.assertEqual(response.status_code, 503)
+        self.assertContains(response, "temporarily unavailable", status_code=503)
+        self.assertNotContains(response, "OperationalError", status_code=503)
+        self.assertIn(f"user_id={self.alice.id}", logs.output[0])
+        self.assertNotIn("alice@example.com", logs.output[0])
+        self.assertFalse(UserMediaList.objects.exists())
+ 
+    def test_unhandled_error_still_gets_the_friendly_page(self):
+        client = Client(raise_request_exception=False)
+        client.force_login(self.alice)
+        with patch.object(QuerySet, "get", side_effect=RuntimeError("boom")):
+            with self.assertLogs("django.request", level="ERROR"):
+                response = client.get(reverse("media_list"))
         self.assertEqual(response.status_code, 500)
         self.assertContains(response, "temporarily unavailable", status_code=500)
-        self.assertNotContains(response, "OperationalError", status_code=500)
-        self.assertFalse(UserMediaList.objects.exists())

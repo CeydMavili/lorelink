@@ -197,6 +197,11 @@ LOGGING = {
     },
     'loggers': {
         'django.request': {
+             'core': {
+            'handlers': ['error_file', 'console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
             'handlers': ['error_file', 'console'],
             'level': 'ERROR',
             'propagate': False,

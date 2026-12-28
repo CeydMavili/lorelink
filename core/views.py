@@ -1,3 +1,5 @@
+import logging
+from django.db import DatabaseError, transaction
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -9,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import RegisterForm
 from .models import Genre, Media, UserMediaList
+logger = logging.getLogger(__name__)
 
 SORT_OPTIONS = [
     ("rating", "Highest rated"),
@@ -190,12 +193,20 @@ def update_list(request, pk):
             request,
             "You can only rate Finished items; your score was removed.",
         )
-
-    UserMediaList.objects.update_or_create(
-        user=request.user,
-        media=media,
-        defaults={"status": status, "score": score_value},
-    )
+    try:
+        with transaction.atomic():
+            UserMediaList.objects.update_or_create(
+                user=request.user,
+                media=media,
+                defaults={"status": status, "score": score_value},
+            )
+    except DatabaseError:
+        # The transaction block above has already rolled back: nothing was saved.
+        logger.exception(
+            "Could not save list entry (user_id=%s, media_id=%s)", request.user.id, pk
+        )
+        return HttpResponse(render_to_string("500.html"), status=503)
+    
     messages.success(request, "Your list has been updated.")
     return redirect("media_detail", pk=pk)
 
