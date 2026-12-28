@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"name": "lorelink",
+			"path": ".."
+		},
+		{
+			"name": "templates",
+			"path": "../../../../Downloads/lorelink_tema/templates"
+		}
+	],
+	"settings": {}
+}

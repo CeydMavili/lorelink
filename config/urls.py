@@ -6,3 +6,5 @@ urlpatterns = [
     path('accounts/', include('django.contrib.auth.urls')),
     path('', include('core.urls')),
 ]
+
+handler500 = "core.views.server_error"

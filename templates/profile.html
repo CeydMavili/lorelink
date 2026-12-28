@@ -138,3 +138,21 @@
   {% endif %}
 {% endif %}
 {% endblock %}
+
+{# templates/profile.html: {% endblock %} satırından HEMEN ÖNCE yapıştır #}
+{% if is_own_profile %}
+<div class="panel mt-5">
+  <h5 class="mb-2">Your data</h5>
+  <p class="text-muted small mb-3">
+    LoreLink stores only your username, e-mail address, hashed password and your list.
+    You can download all of it, or delete your account. Deletion is immediate and permanent.
+  </p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-light btn-sm" href="{% url 'export_data' %}">Download my data (JSON)</a>
+    <form method="post" action="{% url 'delete_account' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger btn-sm">Delete my account and data</button>
+    </form>
+  </div>
+</div>
+{% endif %}

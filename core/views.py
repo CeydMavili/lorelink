@@ -311,3 +311,50 @@ def members(request):
     if q:
         users = users.filter(username__icontains=q)
     return render(request, "members.html", {"members": users, "q": q})
+
+# ===== core/views.py dosyasının EN ALTINA yapıştır =====
+from django.contrib.auth import logout
+from django.http import HttpResponse, JsonResponse
+from django.template.loader import render_to_string
+
+
+def server_error(request):
+    """Custom 500 handler: a standalone page that needs no database access,
+    so it still works when the database itself is down."""
+    return HttpResponse(render_to_string("500.html"), status=500)
+
+
+@login_required
+@require_POST
+def delete_account(request):
+    """Single-step account and data deletion. The user's list entries are
+    removed by the CASCADE rule on the foreign key."""
+    user = request.user
+    logout(request)
+    user.delete()
+    messages.success(request, "Your account and all your data have been deleted.")
+    return redirect("home")
+
+
+@login_required
+def export_data(request):
+    """Lets users download everything the site stores about them."""
+    entries = UserMediaList.objects.filter(user=request.user).select_related("media")
+    data = {
+        "username": request.user.username,
+        "email": request.user.email,
+        "date_joined": request.user.date_joined.isoformat(),
+        "list": [
+            {
+                "title": e.media.title,
+                "type": e.media.media_type,
+                "status": e.status,
+                "score": e.score,
+                "updated_at": e.updated_at.isoformat(),
+            }
+            for e in entries
+        ],
+    }
+    response = JsonResponse(data, json_dumps_params={"indent": 2})
+    response["Content-Disposition"] = 'attachment; filename="lorelink-data.json"'
+    return response

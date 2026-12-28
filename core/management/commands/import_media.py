@@ -1,4 +1,5 @@
 import os
+from django.db import transaction
 import time
 
 import requests
@@ -116,18 +117,19 @@ class Command(BaseCommand):
         year = int(date[:4]) if date[:4].isdigit() else None
         poster = f"{TMDB_IMG}{item['poster_path']}" if item.get("poster_path") else ""
 
-        media, _ = Media.objects.update_or_create(
-            media_type=media_type,
-            external_id=item["id"],
-            defaults={
-                "title": title[:255],
-                "synopsis": item.get("overview", ""),
-                "poster_url": poster,
-                "release_year": year,
-            },
-        )
-        names = [genre_map[g] for g in item.get("genre_ids", []) if g in genre_map]
-        set_genres(media, names)
+        with transaction.atomic():
+            media, _ = Media.objects.update_or_create(
+                media_type=media_type,
+                external_id=item["id"],
+                defaults={
+                    "title": title[:255],
+                    "synopsis": item.get("overview", ""),
+                    "poster_url": poster,
+                    "release_year": year,
+                },
+            )
+            names = [genre_map[g] for g in item.get("genre_ids", []) if g in genre_map]
+            set_genres(media, names)
         return media
 
     def import_tmdb(self, key, kind, pages):

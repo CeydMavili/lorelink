@@ -12,4 +12,7 @@ urlpatterns = [
     path("profile/", views.profile, name="profile"),
     path("u/<str:username>/", views.public_profile, name="public_profile"),
     path("members/", views.members, name="members"),
+     path("account/delete/", views.delete_account, name="delete_account"),
+    path("account/export/", views.export_data, name="export_data"),
+
 ]
